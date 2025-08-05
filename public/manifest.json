@@ -1,23 +1,32 @@
 {
-  "manifest_version": 3,
-  "name": "Tracey - Steps to Reproduce",
-  "description": "Record reproducible QA flows",
+  "name": "Tracey",
+  "description": "Capture Steps to Reproduce",
   "version": "1.0",
+  "manifest_version": 3,
   "action": {
     "default_popup": "index.html",
     "default_title": "Tracey"
   },
-  "permissions": ["scripting", "tabs"],
-  "host_permissions": [
-    "<all_urls>"
-  ],
   "background": {
     "service_worker": "background.js"
   },
+  "permissions": [
+    "scripting",
+    "tabs",
+    "storage",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"]
+      "js": ["content.js"],
+      "run_at": "document_idle"
     }
-  ]
+  ],
+  "icons": {
+    "48": "vite.svg"
+  }
 }
