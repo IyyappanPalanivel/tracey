@@ -1,139 +1,114 @@
-// content.ts
-
 if (!(window as any).__TRACEY_ALREADY_INJECTED__) {
-  (window as any).__TRACEY_ALREADY_INJECTED__ = true;
+    (window as any).__TRACEY_ALREADY_INJECTED__ = true;
 
-  console.log("[Tracey] Content script injected ✅");
+    console.log("[Tracey] ✅ Content script injected");
 
-  let isRecording = false;
-  let actions: TraceyAction[] = [];
+    // --- State ---
+    let isRecording = false;
+    let actions: any[] = [];
 
-  interface TraceyAction {
-    type: 'click' | 'input';
-    selector: string;
-    name: string | null;
-    value?: string | null;
-    description: string;
-    timestamp: string;
-  }
-
-  function getSelector(element: HTMLElement | null): string {
-    if (!element) return '';
-    if (element.id) return `#${element.id}`;
-    if (element.className && typeof element.className === 'string') {
-      return `.${element.className.trim().split(/\s+/).join('.')}`;
-    }
-    return element.tagName.toLowerCase();
-  }
-
-  function findLabelForElement(el: HTMLElement | null): string | null {
-    if (!el) return null;
-
-    const id = el.id;
-    if (id) {
-      const label = document.querySelector(`label[for="${id}"]`);
-      if (label) return (label as HTMLElement).innerText.trim();
+    // --- Utilities ---
+    function getSelector(element: Element | null): string {
+        if (!element) return '';
+        if (element.id) return `#${element.id}`;
+        if (element.className && typeof element.className === 'string') {
+            return `.${element.className.trim().split(/\s+/).join('.')}`;
+        }
+        return element.tagName.toLowerCase();
     }
 
-    const parentLabel = el.closest('label');
-    if (parentLabel) return parentLabel.innerText.trim();
+    function findLabelForElement(el: HTMLElement | null): string | null {
+        if (!el) return null;
 
-    return null;
-  }
+        const id = el.id;
+        if (id) {
+            const label = document.querySelector(`label[for="${id}"]`);
+            if (label) return label.textContent?.trim() ?? null;
+        }
 
-  function friendlyName(element: HTMLElement | null): string | null {
-    if (!element) return null;
+        const parentLabel = el.closest('label');
+        if (parentLabel) return parentLabel.textContent?.trim() ?? null;
 
-    const label = findLabelForElement(element);
-    const placeholder = element.getAttribute?.('placeholder');
-    const ariaLabel = element.getAttribute?.('aria-label');
-    const alt = element.getAttribute?.('alt');
-    const title = element.getAttribute?.('title');
-    const text = element.innerText?.trim();
-
-    return (
-      label ||
-      placeholder ||
-      ariaLabel ||
-      alt ||
-      title ||
-      (text && text.length > 0 ? text.slice(0, 80) : null) ||
-      null
-    );
-  }
-
-  function describeAction(action: { type: string; name: string | null; value?: string | null }): string {
-    const { type, name, value } = action;
-
-    if (type === 'click') {
-      return name ? `Click "${name}"` : `Click element`;
+        return null;
     }
 
-    if (type === 'input') {
-      return name ? `Enter "${value}" into ${name}` : `Enter "${value}"`;
+    function friendlyName(el: HTMLElement | null): string | null {
+        if (!el) return null;
+
+        return (
+            findLabelForElement(el) ||
+            el.getAttribute?.("placeholder") ||
+            el.getAttribute?.("aria-label") ||
+            el.getAttribute?.("alt") ||
+            el.getAttribute?.("title") ||
+            (el.textContent?.trim().slice(0, 80) || null)
+        );
     }
 
-    return `${type} on ${name}`;
-  }
+    // --- Action Recording ---
+    function recordAction(type: "click" | "input", element: Element, value: string | null = null) {
+        const selector = getSelector(element);
+        const name = friendlyName(element as HTMLElement);
 
-  function recordAction(type: 'click' | 'input', element: HTMLElement, value: string | null = null): void {
-    const selector = getSelector(element);
-    const name = friendlyName(element);
-    const description = describeAction({ type, name, value });
+        const action = {
+            type,
+            selector,
+            name,
+            value,
+            timestamp: new Date().toISOString(),
+        };
 
-    const action: TraceyAction = {
-      type,
-      selector,
-      name,
-      value,
-      description,
-      timestamp: new Date().toISOString(),
-    };
+        actions.push(action);
 
-    actions.push(action);
+        // Debug logs
+        console.log(`[Tracey] Recorded ${type}:`, {
+            selector,
+            name,
+            value,
+        });
 
-    console.log(`[Tracey] ${description}`);
-    console.log(`[Tracey] Selector: ${selector}`);
-    if (value) console.log(`[Tracey] Value: ${value}`);
-
-    chrome.runtime.sendMessage({ type: 'tracey_action', payload: action });
-  }
-
-  // Recording control
-  window.addEventListener('tracey-start', () => {
-    isRecording = true;
-    actions = [];
-    console.log('[Tracey] 🔴 Recording started');
-  });
-
-  window.addEventListener('tracey-stop', () => {
-    isRecording = false;
-    console.log('[Tracey] 🟢 Recording stopped');
-    console.log('[Tracey] Final actions:', actions);
-
-    // TODO: Send full summary if needed
-    // chrome.runtime.sendMessage({ type: "tracey_summary", payload: actions });
-  });
-
-  // Track Clicks
-  document.addEventListener('click', (e: MouseEvent) => {
-    if (!isRecording) return;
-
-    const target = (e.target as HTMLElement)?.closest('button, a, input, textarea, div, span, svg') as HTMLElement;
-    if (target) {
-      console.log('[Tracey] Click detected:', target);
-      recordAction('click', target);
+        // Send to popup
+        // TODO: You can debounce this later to avoid spamming
+        chrome.runtime.sendMessage({
+            type: "tracey_action",
+            payload: action,
+        });
     }
-  });
 
-  // Track Inputs
-  document.addEventListener('input', (e: Event) => {
-    if (!isRecording) return;
+    // --- Event Listeners ---
 
-    const target = e.target as HTMLInputElement | HTMLTextAreaElement;
-    if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') {
-      console.log('[Tracey] Input detected:', target.value);
-      recordAction('input', target, target.value);
-    }
-  });
+    window.addEventListener("tracey-start", () => {
+        isRecording = true;
+        actions = [];
+        console.log("[Tracey] 🔴 Recording started");
+    });
+
+    window.addEventListener("tracey-stop", () => {
+        isRecording = false;
+        console.log("[Tracey] 🟢 Recording stopped");
+        console.log("[Tracey] Final Actions:", actions);
+
+        // TODO: You can send summary to popup if needed
+        // chrome.runtime.sendMessage({ type: "tracey_summary", payload: actions });
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!isRecording) return;
+
+        const target = (e.target as HTMLElement)?.closest("button, a, input, textarea, div, span, svg");
+        if (target) {
+            console.log("[Tracey] 🔘 Click detected:", target);
+            recordAction("click", target);
+        }
+    });
+
+    document.addEventListener("input", (e) => {
+        if (!isRecording) return;
+
+        const target = e.target as HTMLInputElement | HTMLTextAreaElement;
+        if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+            console.log("[Tracey] 📝 Input detected:", target.value);
+            recordAction("input", target, target.value);
+        }
+    });
 }
