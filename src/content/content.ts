@@ -35,14 +35,32 @@ if (!(window as any).__TRACEY_ALREADY_INJECTED__) {
     function friendlyName(el: HTMLElement | null): string | null {
         if (!el) return null;
 
-        return (
-            findLabelForElement(el) ||
-            el.getAttribute?.("placeholder") ||
-            el.getAttribute?.("aria-label") ||
-            el.getAttribute?.("alt") ||
-            el.getAttribute?.("title") ||
-            (el.textContent?.trim().slice(0, 80) || null)
-        );
+        // 1. Try <label for=...>
+        const label = findLabelForElement(el);
+        if (label) return label;
+
+        // 2. Try placeholder
+        const placeholder = el.getAttribute?.("placeholder");
+        if (placeholder) return placeholder;
+
+        // 3. Try aria-label, alt, title
+        const fallbackAttrs = ["aria-label", "alt", "title"];
+        for (const attr of fallbackAttrs) {
+            const val = el.getAttribute?.(attr);
+            if (val) return val;
+        }
+
+        // 4. If input, and has a known type
+        if (el.tagName === "INPUT") {
+            const type = (el as HTMLInputElement).type;
+            if (type && type !== "text") {
+                return `${type} input`;
+            }
+        }
+
+        // 5. Otherwise use visible trimmed text content
+        const text = el.textContent?.trim().slice(0, 80);
+        return text || null;
     }
 
     // --- Action Recording ---
