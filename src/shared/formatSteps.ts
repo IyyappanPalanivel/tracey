@@ -19,7 +19,7 @@ export function formatSteps(actions: TraceyAction[], url: string) {
     for (const action of actions) {
         if (action.type === "input" && action.selector && action.value) {
             // Always update to latest value (debounced behavior)
-            lastInputBySelector[action.selector] = action.value;
+            lastInputBySelector[action.name] = action.value;
         }
 
         if (action.type === "click") {
