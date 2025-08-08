@@ -78,18 +78,13 @@ if (!(window as any).__TRACEY_ALREADY_INJECTED__) {
 
         actions.push(action);
 
-        // Debug logs
-        console.log(`[Tracey] Recorded ${type}:`, {
-            selector,
-            name,
-            value,
-        });
-
-        // Send to popup
-        // TODO: You can debounce this later to avoid spamming
+        // Send to background script (always available) instead of popup
         chrome.runtime.sendMessage({
             type: "tracey_action",
             payload: action,
+        }).catch((error) => {
+            // Silently handle connection errors
+            console.log("[Tracey] Message sent to background", error);
         });
     }
 
